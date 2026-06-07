@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎹 피아노 스케줄</title>
+<style>
+:root {
+  color-scheme: light;
+  --lesson:    #2563eb;
+  --rehearsal: #16a34a;
+  --concert:   #7c3aed;
+  --unavail:   #dc2626;
+  --lesson-bg:    #dbeafe;
+  --rehearsal-bg: #dcfce7;
+  --concert-bg:   #ede9fe;
+  --unavail-bg:   #fee2e2;
+  --border: #e5e7eb;
+  --text:   #111827;
+  --muted:  #6b7280;
+  --bg:     #f9fafb;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+/* ── Setup Screen ── */
+#setupScreen {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.6);
+  z-index: 9999;
+  align-items: center; justify-content: center;
+}
+#setupScreen.open { display: flex; }
+.setup-box {
+  background: #fff; border-radius: 16px;
+  padding: 32px; width: 520px; max-width: 95vw;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.25);
+  max-height: 90vh; overflow-y: auto;
+}
+.setup-box h2 { font-size: 20px; font-weight: 800; margin-bottom: 6px; }
+.setup-box .sub { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+.step {
+  background: #f9fafb; border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 16px;
+  margin-bottom: 10px;
+}
+.step-num { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-bottom: 4px; }
+.step p { font-size: 13px; line-height: 1.6; }
+.step a { color: var(--lesson); text-decoration: none; font-weight: 600; }
+.step a:hover { text-decoration: underline; }
+.step code {
+  background: #e5e7eb; padding: 1px 5px; border-radius: 4px;
+  font-size: 12px; font-family: monospace;
+}
+.setup-box textarea {
+  width: 100%; height: 140px; padding: 12px;
+  border: 1.5px solid var(--border); border-radius: 10px;
+  font-size: 12px; font-family: monospace; color: var(--text);
+  background: #f9fafb; outline: none; resize: none; margin-top: 10px;
+}
+.setup-box textarea:focus { border-color: var(--lesson); background: #fff; }
+.btn-connect {
+  width: 100%; padding: 13px; background: var(--lesson); color: #fff;
+  border: none; border-radius: 10px; font-size: 15px; font-weight: 700;
+  cursor: pointer; margin-top: 12px; transition: opacity .15s;
+}
+.btn-connect:hover { opacity: .85; }
+.setup-error { color: var(--unavail); font-size: 13px; margin-top: 8px; display: none; }
+
+/* ── Status bar ── */
+.status-bar {
+  background: #fff; border-bottom: 1px solid var(--border);
+  padding: 6px 24px;
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px;
+}
+.status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #d1d5db; flex-shrink: 0;
+}
+.status-dot.connected    { background: #16a34a; }
+.status-dot.connecting   { background: #f59e0b; animation: pulse 1s infinite; }
+.status-dot.local        { background: #6b7280; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+.status-txt { color: var(--muted); flex: 1; }
+.btn-setup-link {
+  background: none; border: none; color: var(--lesson);
+  font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline;
+}
+
+/* ── Header ── */
+.header {
+  background: #fff; border-bottom: 1px solid var(--border);
+  padding: 14px 24px; display: flex; align-items: center; gap: 12px;
+}
+.header h1 { font-size: 20px; font-weight: 700; flex: 1; }
+
+/* ── Layout ── */
+.layout {
+  display: grid; grid-template-columns: 320px 1fr;
+  min-height: calc(100vh - 110px);
+}
+@media (max-width: 720px) { .layout { grid-template-columns: 1fr; } }
+
+/* ── Sidebar ── */
+.sidebar {
+  background: #fff; border-right: 1px solid var(--border);
+  padding: 20px; display: flex; flex-direction: column; gap: 12px;
+}
+.sidebar h2 { font-size: 14px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cat-btn {
+  padding: 10px 6px; border-radius: 10px; border: 2px solid transparent;
+  cursor: pointer; font-size: 13px; font-weight: 600; text-align: center; transition: all .15s;
+  background: #f3f4f6; color: var(--muted);
+}
+.cat-btn.lesson    { background: var(--lesson-bg);    color: var(--lesson); }
+.cat-btn.rehearsal { background: var(--rehearsal-bg); color: var(--rehearsal); }
+.cat-btn.concert   { background: var(--concert-bg);   color: var(--concert); }
+.cat-btn.unavail   { background: var(--unavail-bg);   color: var(--unavail); }
+.cat-btn.active    { border-color: currentColor; box-shadow: 0 0 0 3px rgba(0,0,0,.08); }
+
+label { font-size: 12px; font-weight: 600; color: var(--muted); display: block; margin-bottom: 4px; }
+input[type=text], input[type=date], select {
+  width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px;
+  font-size: 14px; color: var(--text); background: #f9fafb; outline: none; font-family: inherit;
+  transition: border-color .15s, background .15s;
+}
+input:focus, select:focus { border-color: var(--lesson); background: #fff; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-save {
+  width: 100%; padding: 12px; border: none; border-radius: 10px;
+  background: var(--lesson); color: #fff; font-size: 15px; font-weight: 700;
+  cursor: pointer; transition: background .15s;
+}
+.btn-save:hover { background: #1d4ed8; }
+.btn-save.editing { background: var(--rehearsal); }
+.btn-cancel {
+  width: 100%; padding: 10px; border: 1.5px solid var(--border); border-radius: 10px;
+  background: #fff; color: var(--muted); font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: background .15s; display: none;
+}
+.btn-cancel.visible { display: block; }
+.btn-cancel:hover { background: #f3f4f6; }
+
+/* ── Main ── */
+.main { padding: 24px; overflow-y: auto; }
+.main-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.main-header h2 { font-size: 18px; font-weight: 700; flex: 1; }
+.view-tabs { display: flex; background: #f3f4f6; border-radius: 10px; padding: 3px; gap: 2px; }
+.view-tab {
+  padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  border: none; cursor: pointer; background: transparent; color: var(--muted); transition: all .15s;
+}
+.view-tab.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+/* ── List ── */
+#listView { display: flex; flex-direction: column; gap: 0; }
+.date-heading {
+  font-size: 13px; font-weight: 700; color: var(--muted);
+  padding: 4px 0 6px; border-bottom: 1px solid var(--border);
+  margin-bottom: 6px; margin-top: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.date-heading:first-child { margin-top: 0; }
+.today-badge { background: var(--lesson); color: #fff; font-size: 10px; padding: 2px 7px; border-radius: 20px; }
+.event-card {
+  display: flex; align-items: center; gap: 12px;
+  background: #fff; border: 1.5px solid var(--border);
+  border-radius: 10px; padding: 12px 14px; cursor: pointer;
+  transition: all .15s; margin-bottom: 6px;
+}
+.event-card:hover { border-color: #93c5fd; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.event-card.editing-card { border-color: var(--lesson); background: #eff6ff; }
+.event-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.cat-lesson    .event-dot { background: var(--lesson); }
+.cat-rehearsal .event-dot { background: var(--rehearsal); }
+.cat-concert   .event-dot { background: var(--concert); }
+.cat-unavail   .event-dot { background: var(--unavail); }
+.event-time { font-size: 13px; font-weight: 600; color: var(--muted); min-width: 80px; }
+.event-title { font-size: 14px; font-weight: 600; flex: 1; }
+.event-cat { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 20px; }
+.cat-lesson    .event-cat { background: var(--lesson-bg);    color: var(--lesson); }
+.cat-rehearsal .event-cat { background: var(--rehearsal-bg); color: var(--rehearsal); }
+.cat-concert   .event-cat { background: var(--concert-bg);   color: var(--concert); }
+.cat-unavail   .event-cat { background: var(--unavail-bg);   color: var(--unavail); }
+.delete-btn {
+  background: none; border: none; color: #d1d5db; font-size: 18px;
+  cursor: pointer; padding: 2px 4px; border-radius: 6px; transition: color .15s, background .15s;
+}
+.delete-btn:hover { color: var(--unavail); background: var(--unavail-bg); }
+.empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+.empty-state .emoji { font-size: 48px; display: block; margin-bottom: 12px; }
+
+/* ── Calendar ── */
+#calView { display: none; }
+.cal-nav { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.cal-nav h3 { font-size: 16px; font-weight: 700; flex: 1; text-align: center; }
+.cal-arrow {
+  background: #f3f4f6; border: none; border-radius: 8px;
+  width: 32px; height: 32px; cursor: pointer; font-size: 16px;
+  display: flex; align-items: center; justify-content: center; transition: background .15s;
+}
+.cal-arrow:hover { background: #e5e7eb; }
+.cal-today-btn {
+  background: none; border: 1.5px solid var(--border); border-radius: 8px;
+  padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+  color: var(--muted); transition: all .15s;
+}
+.cal-today-btn:hover { background: #f3f4f6; }
+.cal-grid {
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff;
+}
+.cal-day-name {
+  text-align: center; font-size: 11px; font-weight: 700; color: var(--muted);
+  padding: 8px 4px; background: #f9fafb; border-bottom: 1px solid var(--border);
+}
+.cal-day-name:first-child { color: var(--unavail); }
+.cal-day-name:last-child  { color: var(--lesson); }
+.cal-cell {
+  min-height: 110px; padding: 4px; border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border); cursor: pointer; transition: background .15s;
+}
+.cal-cell:nth-child(7n) { border-right: none; }
+.cal-cell.other-month { background: #fafafa; }
+.cal-cell:hover { background: #f0f7ff; }
+.cal-cell.today-cell { background: #eff6ff; }
+.cal-num {
+  font-size: 13px; font-weight: 600; display: inline-flex;
+  width: 26px; height: 26px; align-items: center; justify-content: center;
+  border-radius: 50%; margin-bottom: 3px;
+}
+.cal-cell.today-cell .cal-num { background: var(--lesson); color: #fff; }
+.cal-cell:nth-child(7n+1) .cal-num { color: var(--unavail); }
+.cal-cell:nth-child(7n)   .cal-num { color: var(--lesson); }
+.cal-pill {
+  display: block; padding: 2px 5px; border-radius: 4px;
+  font-size: 10px; font-weight: 600; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; margin-bottom: 2px; cursor: pointer; transition: opacity .1s;
+}
+.cal-pill:hover { opacity: .8; }
+.cal-pill.lesson    { background: var(--lesson-bg);    color: var(--lesson); }
+.cal-pill.rehearsal { background: var(--rehearsal-bg); color: var(--rehearsal); }
+.cal-pill.concert   { background: var(--concert-bg);   color: var(--concert); }
+.cal-pill.unavail   { background: var(--unavail-bg);   color: var(--unavail); }
+.cal-more { font-size: 10px; color: var(--muted); padding: 1px 4px; font-weight: 600; }
+
+/* ── Legend ── */
+.legend {
+  display: flex; gap: 14px; flex-wrap: wrap;
+  padding: 8px 24px; background: #fff; border-bottom: 1px solid var(--border);
+}
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.legend-dot { width: 9px; height: 9px; border-radius: 50%; }
+</style>
+</head>
+<body>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<!-- ── Setup Screen ── -->
+<div id="setupScreen">
+  <div class="setup-box">
+    <h2>🔗 실시간 공유 설정</h2>
+    <p class="sub">Firebase Realtime Database를 연결하면 모든 사용자가 실시간으로 일정을 공유합니다.<br>아래 3단계를 따라 5분 안에 설정하세요.</p>
+
+    <div class="step">
+      <div class="step-num">Step 1</div>
+      <p><a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> 접속 → <strong>프로젝트 추가</strong> → 이름 입력 → 계속 클릭 (Google 애널리틱스는 끄셔도 됩니다)</p>
+    </div>
+    <div class="step">
+      <div class="step-num">Step 2</div>
+      <p>프로젝트 생성 후 → 왼쪽 메뉴 <strong>빌드 → Realtime Database</strong> → <strong>데이터베이스 만들기</strong> → 위치 선택(아무거나) → <strong>테스트 모드로 시작</strong> 선택 → 완료</p>
+    </div>
+    <div class="step">
+      <div class="step-num">Step 3</div>
+      <p>왼쪽 메뉴 <strong>프로젝트 설정(⚙️)</strong> → <strong>내 앱</strong> 섹션 → <code>&lt;/&gt;</code> 웹 아이콘 클릭 → 앱 등록(닉네임 입력) → <strong>firebaseConfig 객체 전체를 복사</strong>해서 아래에 붙여넣으세요</p>
+    </div>
+
+    <label style="margin-top:8px">firebaseConfig 붙여넣기</label>
+    <textarea id="configInput" placeholder='const firebaseConfig = {
+  apiKey: "...",
+  authDomain: "...",
+  databaseURL: "...",
+  projectId: "...",
+  storageBucket: "...",
+  messagingSenderId: "...",
+  appId: "..."
+};'></textarea>
+    <div class="setup-error" id="setupError"></div>
+    <button class="btn-connect" onclick="applyConfig()">연결하기</button>
+    <div style="text-align:center;margin-top:12px">
+      <button class="btn-setup-link" onclick="useLocal()">지금은 로컬 모드로 사용 (공유 안 됨)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── App ── -->
+<div class="header">
+  <h1>🎹 피아노 스케줄</h1>
+</div>
+<div class="status-bar">
+  <div class="status-dot" id="statusDot"></div>
+  <span class="status-txt" id="statusTxt">연결 중...</span>
+  <button class="btn-setup-link" onclick="openSetup()">DB 설정</button>
+</div>
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--lesson)"></div>레슨</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--rehearsal)"></div>리허설</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--concert)"></div>연주</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--unavail)"></div>레슨 불가</div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <h2 id="formTitle">일정 추가</h2>
+    <div>
+      <label>카테고리</label>
+      <div class="cat-grid">
+        <button class="cat-btn lesson active" onclick="selectCat('lesson')">레슨</button>
+        <button class="cat-btn rehearsal" onclick="selectCat('rehearsal')">리허설</button>
+        <button class="cat-btn concert" onclick="selectCat('concert')">연주</button>
+        <button class="cat-btn unavail" onclick="selectCat('unavail')">레슨 불가</button>
+      </div>
+    </div>
+    <div>
+      <label>제목 (선택)</label>
+      <input type="text" id="titleInput" placeholder="예: 박경수 & 최수진" />
+    </div>
+    <div>
+      <label>날짜</label>
+      <input type="date" id="dateInput" />
+    </div>
+    <div class="row2">
+      <div>
+        <label>시작 시간</label>
+        <select id="startInput"></select>
+      </div>
+      <div>
+        <label>시간 수</label>
+        <select id="durationInput">
+          <option value="1">1시간</option>
+          <option value="2">2시간</option>
+          <option value="3">3시간</option>
+          <option value="4">4시간</option>
+          <option value="6">6시간</option>
+          <option value="12">12시간 (종일)</option>
+        </select>
+      </div>
+    </div>
+    <div>
+      <label>메모 (선택)</label>
+      <input type="text" id="memoInput" placeholder="추가 내용" />
+    </div>
+    <button class="btn-save" id="saveBtn" onclick="saveEvent()">+ 저장</button>
+    <button class="btn-cancel" id="cancelBtn" onclick="cancelEdit()">취소 (새 일정으로)</button>
+  </div>
+
+  <div class="main">
+    <div class="main-header">
+      <h2 id="viewTitle">전체 일정</h2>
+      <div class="view-tabs">
+        <button class="view-tab active" onclick="switchView('list')">목록</button>
+        <button class="view-tab" onclick="switchView('cal')">달력</button>
+      </div>
+    </div>
+    <div id="listView"></div>
+    <div id="calView">
+      <div class="cal-nav">
+        <button class="cal-arrow" onclick="changeMonth(-1)">‹</button>
+        <h3 id="calTitle"></h3>
+        <button class="cal-arrow" onclick="changeMonth(1)">›</button>
+        <button class="cal-today-btn" onclick="goCalToday()">오늘</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Constants ─────────────────────────────────────────────────────
+const LS_CONFIG = 'piano_fb_config';
+const LS_LOCAL  = 'piano_local_v6';
+const DB_PATH   = 'piano_schedule';
+const DAY_KR    = ['일','월','화','수','목','금','토'];
+const CAT_LABEL = { lesson:'레슨', rehearsal:'리허설', concert:'연주', unavail:'레슨 불가' };
+
+const DEFAULT_EVENTS = [
+  {id:101, title:'레슨 불가 (종일)', date:'2026-06-13', start:9,  dur:12, memo:'',            cat:'unavail'  },
+  {id:102, title:'레슨 불가',        date:'2026-06-17', start:18, dur:6,  memo:'18시 이후',    cat:'unavail'  },
+  {id:103, title:'레슨 불가 (종일)', date:'2026-06-20', start:9,  dur:12, memo:'리허설은 가능', cat:'unavail'  },
+  {id:104, title:'레슨 불가 (종일)', date:'2026-06-27', start:9,  dur:12, memo:'',            cat:'unavail'  },
+  {id:204, title:'이보라 & 김채린',  date:'2026-06-15', start:20, dur:1,  memo:'',            cat:'lesson'   },
+  {id:201, title:'박미경 & 변혜령',  date:'2026-06-16', start:19, dur:1,  memo:'',            cat:'lesson'   },
+  {id:202, title:'박경수 & 최수진',  date:'2026-06-16', start:20, dur:1,  memo:'',            cat:'lesson'   },
+  {id:203, title:'변혜령 & 최수진',  date:'2026-06-16', start:21, dur:1,  memo:'',            cat:'lesson'   },
+  {id:205, title:'박예슬 & 최수진',  date:'2026-06-19', start:20, dur:1,  memo:'',            cat:'lesson'   },
+  {id:206, title:'한상헌 & 김채린',  date:'2026-06-19', start:19, dur:1,  memo:'',            cat:'lesson'   },
+  {id:207, title:'조성규 & 한상헌',  date:'2026-06-19', start:21, dur:1,  memo:'',            cat:'lesson'   },
+  {id:301, title:'리허설',           date:'2026-06-05', start:20, dur:1,  memo:'',            cat:'rehearsal'},
+  {id:302, title:'리허설',           date:'2026-06-09', start:20, dur:1,  memo:'',            cat:'rehearsal'},
+  {id:303, title:'리허설',           date:'2026-06-29', start:20, dur:1,  memo:'',            cat:'rehearsal'},
+];
+
+// ── State ─────────────────────────────────────────────────────────
+let selCat  = 'lesson';
+let editId  = null;
+let curView = 'list';
+let calYear = new Date().getFullYear();
+let calMonth= new Date().getMonth();
+let fbDb    = null;   // Firebase DB ref
+let events  = [];     // in-memory event list
+
+// ── Firebase setup ─────────────────────────────────────────────────
+function openSetup() { document.getElementById('setupScreen').classList.add('open'); }
+function closeSetup(){ document.getElementById('setupScreen').classList.remove('open'); }
+
+function applyConfig() {
+  const raw = document.getElementById('configInput').value.trim();
+  const errEl = document.getElementById('setupError');
+  errEl.style.display = 'none';
+
+  // Extract JSON object from pasted text
+  let cfg;
+  try {
+    const match = raw.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error();
+    cfg = JSON.parse(match[0]
+      .replace(/(\w+):/g, '"$1":')          // unquoted keys
+      .replace(/'/g, '"')                    // single → double quotes
+    );
+  } catch {
+    // try eval-like extraction
+    try {
+      const fn = new Function('return ' + raw.replace(/const\s+\w+\s*=\s*/, '').replace(/;$/, ''));
+      cfg = fn();
+    } catch {
+      errEl.textContent = '설정 형식을 읽을 수 없습니다. firebaseConfig 객체 전체를 복사해주세요.';
+      errEl.style.display = 'block';
+      return;
+    }
+  }
+
+  if (!cfg.apiKey || !cfg.projectId) {
+    errEl.textContent = 'apiKey 또는 projectId가 없습니다. 다시 확인해주세요.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  localStorage.setItem(LS_CONFIG, JSON.stringify(cfg));
+  closeSetup();
+  initFirebase(cfg);
+}
+
+function useLocal() {
+  closeSetup();
+  setStatus('local', '로컬 모드 (공유 안 됨)');
+  loadLocal();
+}
+
+function setStatus(mode, txt) {
+  const dot = document.getElementById('statusDot');
+  dot.className = 'status-dot ' + mode;
+  document.getElementById('statusTxt').textContent = txt;
+}
+
+function initFirebase(cfg) {
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(cfg);
+    else firebase.app(); // already initialized
+    fbDb = firebase.database();
+    setStatus('connecting', '연결 중...');
+    subscribeToDb();
+  } catch(e) {
+    setStatus('local', '연결 실패 — 로컬 모드');
+    loadLocal();
+  }
+}
+
+function subscribeToDb() {
+  fbDb.ref(DB_PATH).on('value', snap => {
+    const val = snap.val();
+    if (val && Array.isArray(val.events)) {
+      events = val.events.map(normalize);
+    } else {
+      // First time: seed default events
+      const seeded = sortEvts(DEFAULT_EVENTS.map(normalize));
+      fbDb.ref(DB_PATH).set({ events: seeded });
+      events = seeded;
+    }
+    setStatus('connected', '실시간 공유 중 ✓');
+    renderAll();
+  }, err => {
+    setStatus('local', '연결 실패 — 로컬 모드');
+    loadLocal();
+  });
+}
+
+// ── Local fallback ─────────────────────────────────────────────────
+function loadLocal() {
+  try {
+    const s = localStorage.getItem(LS_LOCAL);
+    events = s ? JSON.parse(s).map(normalize) : sortEvts(DEFAULT_EVENTS.map(normalize));
+  } catch { events = sortEvts(DEFAULT_EVENTS.map(normalize)); }
+  renderAll();
+}
+
+function saveLocal() {
+  localStorage.setItem(LS_LOCAL, JSON.stringify(events));
+}
+
+// ── Helpers ────────────────────────────────────────────────────────
+function normalize(ev) {
+  return { ...ev, start: Number(ev.start), dur: Number(ev.dur) };
+}
+function sortEvts(arr) {
+  return [...arr].sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : Number(a.start) - Number(b.start));
+}
+function timeLabel(h) {
+  h = Number(h);
+  if (h === 0)  return '오전 12:00';
+  if (h < 12)   return `오전 ${h}:00`;
+  if (h === 12) return '오후 12:00';
+  return `오후 ${h-12}:00`;
+}
+
+// ── Persist (Firebase or local) ────────────────────────────────────
+function persist() {
+  events = sortEvts(events);
+  if (fbDb) {
+    fbDb.ref(DB_PATH).set({ events });
+  } else {
+    saveLocal();
+    renderAll();
+  }
+}
+
+// ── Category ───────────────────────────────────────────────────────
+function selectCat(cat) {
+  selCat = cat;
+  document.querySelectorAll('.cat-btn').forEach(b =>
+    b.classList.toggle('active', b.classList.contains(cat))
+  );
+}
+
+// ── Save / Delete ──────────────────────────────────────────────────
+function saveEvent() {
+  const title = document.getElementById('titleInput').value.trim();
+  const date  = document.getElementById('dateInput').value;
+  const start = Number(document.getElementById('startInput').value);
+  const dur   = Number(document.getElementById('durationInput').value);
+  const memo  = document.getElementById('memoInput').value.trim();
+  if (!date) { alert('날짜를 선택해주세요.'); return; }
+
+  if (editId !== null) {
+    const i = events.findIndex(e => e.id === editId);
+    if (i !== -1) events[i] = { ...events[i], title, date, start, dur, memo, cat: selCat };
+  } else {
+    events.push({ id: Date.now(), title, date, start, dur, memo, cat: selCat });
+  }
+  persist();
+  resetForm();
+}
+
+function deleteEvent(id, e) {
+  e.stopPropagation();
+  if (!confirm('삭제하시겠습니까?')) return;
+  events = events.filter(ev => ev.id !== id);
+  if (editId === id) resetForm();
+  persist();
+}
+
+function editEvent(id) {
+  const ev = events.find(e => e.id === id);
+  if (!ev) return;
+  editId = id;
+  document.getElementById('formTitle').textContent  = '일정 수정';
+  document.getElementById('titleInput').value       = ev.title;
+  document.getElementById('dateInput').value        = ev.date;
+  document.getElementById('startInput').value       = ev.start;
+  document.getElementById('durationInput').value    = ev.dur;
+  document.getElementById('memoInput').value        = ev.memo || '';
+  selectCat(ev.cat);
+  document.getElementById('saveBtn').textContent    = '✓ 수정 완료';
+  document.getElementById('saveBtn').classList.add('editing');
+  document.getElementById('cancelBtn').classList.add('visible');
+  document.querySelectorAll('.event-card').forEach(c => c.classList.remove('editing-card'));
+  document.querySelector(`.event-card[data-id="${id}"]`)?.classList.add('editing-card');
+  document.getElementById('titleInput').focus();
+}
+
+function cancelEdit() { resetForm(); }
+
+function resetForm() {
+  editId = null;
+  document.getElementById('formTitle').textContent    = '일정 추가';
+  document.getElementById('titleInput').value         = '';
+  document.getElementById('dateInput').value          = new Date().toISOString().slice(0,10);
+  document.getElementById('startInput').value         = 9;
+  document.getElementById('durationInput').value      = 1;
+  document.getElementById('memoInput').value          = '';
+  selectCat('lesson');
+  document.getElementById('saveBtn').textContent      = '+ 저장';
+  document.getElementById('saveBtn').classList.remove('editing');
+  document.getElementById('cancelBtn').classList.remove('visible');
+  document.querySelectorAll('.event-card').forEach(c => c.classList.remove('editing-card'));
+}
+
+// ── Render list ────────────────────────────────────────────────────
+function renderList() {
+  const el = document.getElementById('listView');
+  if (!events.length) {
+    el.innerHTML = `<div class="empty-state"><span class="emoji">🎹</span>등록된 일정이 없습니다.</div>`;
+    return;
+  }
+  const today = new Date().toISOString().slice(0,10);
+  const byDate = {};
+  sortEvts(events).forEach(ev => {
+    if (!byDate[ev.date]) byDate[ev.date] = [];
+    byDate[ev.date].push(ev);
+  });
+  let html = '';
+  Object.keys(byDate).sort().forEach(dk => {
+    const d = new Date(dk + 'T12:00:00');
+    const badge = dk === today ? '<span class="today-badge">오늘</span>' : '';
+    html += `<div class="date-heading">${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${DAY_KR[d.getDay()]}) ${badge}</div>`;
+    byDate[dk].forEach(ev => {
+      const tl = timeLabel(ev.start);
+      const durTxt = ev.dur > 1 ? ` ~ ${timeLabel(ev.start + ev.dur)}` : '';
+      html += `
+      <div class="event-card cat-${ev.cat}" data-id="${ev.id}" onclick="editEvent(${ev.id})">
+        <div class="event-dot"></div>
+        <div class="event-time">${tl}${durTxt}</div>
+        <div class="event-title">${ev.title || CAT_LABEL[ev.cat]}${ev.memo ? `<div style="font-size:11px;color:#6b7280;font-weight:400;margin-top:2px">${ev.memo}</div>` : ''}</div>
+        <div class="event-cat">${CAT_LABEL[ev.cat]}</div>
+        <button class="delete-btn" onclick="deleteEvent(${ev.id},event)">×</button>
+      </div>`;
+    });
+  });
+  el.innerHTML = html;
+}
+
+// ── Render calendar ────────────────────────────────────────────────
+function renderCal() {
+  const todayStr = new Date().toISOString().slice(0,10);
+  document.getElementById('calTitle').textContent = `${calYear}년 ${calMonth+1}월`;
+  const first = new Date(calYear, calMonth, 1);
+  const last  = new Date(calYear, calMonth+1, 0);
+  const startDay = first.getDay();
+  let html = '';
+  ['일','월','화','수','목','금','토'].forEach(d => html += `<div class="cal-day-name">${d}</div>`);
+  for (let i = 0; i < startDay; i++) {
+    const d = new Date(calYear, calMonth, -startDay + i + 1);
+    html += `<div class="cal-cell other-month"><span class="cal-num" style="color:#d1d5db">${d.getDate()}</span></div>`;
+  }
+  for (let d = 1; d <= last.getDate(); d++) {
+    const dk = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isToday = dk === todayStr;
+    const dayEvs = sortEvts(events.filter(e => e.date === dk));
+    const MAX = 3;
+    const pills = dayEvs.slice(0, MAX).map(e =>
+      `<span class="cal-pill ${e.cat}" onclick="editEvent(${e.id});event.stopPropagation()" title="${timeLabel(e.start)} ${e.title||CAT_LABEL[e.cat]}">${timeLabel(e.start)} ${e.title||CAT_LABEL[e.cat]}</span>`
+    ).join('');
+    const more = dayEvs.length > MAX ? `<span class="cal-more">+${dayEvs.length-MAX}개 더</span>` : '';
+    html += `<div class="cal-cell${isToday?' today-cell':''}" onclick="calDayClick('${dk}')"><span class="cal-num">${d}</span>${pills}${more}</div>`;
+  }
+  document.getElementById('calGrid').innerHTML = html;
+}
+
+function calDayClick(dk) {
+  document.getElementById('dateInput').value = dk;
+  switchView('list');
+}
+function changeMonth(dir) {
+  calMonth += dir;
+  if (calMonth < 0)  { calMonth = 11; calYear--; }
+  if (calMonth > 11) { calMonth = 0;  calYear++; }
+  renderCal();
+}
+function goCalToday() {
+  calYear = new Date().getFullYear();
+  calMonth = new Date().getMonth();
+  renderCal();
+}
+
+// ── View switch ────────────────────────────────────────────────────
+function switchView(v) {
+  curView = v;
+  document.getElementById('listView').style.display = v === 'list' ? 'flex' : 'none';
+  document.getElementById('calView').style.display  = v === 'cal'  ? 'block' : 'none';
+  document.querySelectorAll('.view-tab').forEach((t,i) =>
+    t.classList.toggle('active', (i===0&&v==='list')||(i===1&&v==='cal'))
+  );
+  document.getElementById('viewTitle').textContent = v === 'list' ? '전체 일정' : '달력';
+  if (v === 'cal') renderCal();
+}
+
+function renderAll() { renderList(); if (curView==='cal') renderCal(); }
+
+// ── Init time options ──────────────────────────────────────────────
+function initTimeOptions() {
+  const sel = document.getElementById('startInput');
+  for (let h = 0; h < 24; h++) {
+    const lbl = h===0?'오전 12:00':h<12?`오전 ${h}:00`:h===12?'오후 12:00':`오후 ${h-12}:00`;
+    sel.innerHTML += `<option value="${h}">${lbl}</option>`;
+  }
+  sel.value = 9;
+}
+
+// ── Boot ───────────────────────────────────────────────────────────
+initTimeOptions();
+document.getElementById('dateInput').value = new Date().toISOString().slice(0,10);
+switchView('list');
+
+// ── Firebase config (하드코딩) ─────────────────────────────────────
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBNRbjrbl6wiBdP78qlVM3U4_ZN4HP9MYE",
+  authDomain: "hrbyon-2026.firebaseapp.com",
+  databaseURL: "https://hrbyon-2026-default-rtdb.firebaseio.com",
+  projectId: "hrbyon-2026",
+  storageBucket: "hrbyon-2026.firebasestorage.app",
+  messagingSenderId: "171551044653",
+  appId: "1:171551044653:web:6f4daa52639339254d34a4"
+};
+initFirebase(FIREBASE_CONFIG);
+</script>
+</body>
+</html>
