@@ -145,7 +145,7 @@ input:focus, select:focus { border-color: var(--lesson); background: #fff; }
 .btn-cancel:hover { background: #f3f4f6; }
 
 /* ── Main ── */
-.main { padding: 24px; overflow-y: auto; }
+.main { padding: 24px; overflow-y: auto; overflow-x: auto; }
 .main-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
 .main-header h2 { font-size: 18px; font-weight: 700; flex: 1; }
 .view-tabs { display: flex; background: #f3f4f6; border-radius: 10px; padding: 3px; gap: 2px; }
@@ -210,8 +210,9 @@ input:focus, select:focus { border-color: var(--lesson); background: #fff; }
 }
 .cal-today-btn:hover { background: #f3f4f6; }
 .cal-grid {
-  display: grid; grid-template-columns: repeat(7, 1fr);
+  display: grid; grid-template-columns: repeat(7, minmax(80px, 1fr));
   border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff;
+  min-width: 560px;
 }
 .cal-day-name {
   text-align: center; font-size: 11px; font-weight: 700; color: var(--muted);
